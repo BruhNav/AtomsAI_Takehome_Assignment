@@ -49,7 +49,7 @@ function App() {
   const [activeRunId, setActiveRunId] = useState(getRunIdFromUrl);
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(Boolean(getRunIdFromUrl()));
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
 
   useEffect(() => {
@@ -67,20 +67,23 @@ function App() {
     if (!activeRunId) {
       setDashboard(null);
       setLoading(false);
-      setError("");
+      setError(null);
       setLastUpdated(null);
       return undefined;
     }
 
     let cancelled = false;
-    let timer;
+    let requestInFlight = false;
     const controller = new AbortController();
     setDashboard(null);
     setLoading(true);
-    setError("");
+    setError(null);
     setLastUpdated(null);
 
     async function poll() {
+      if (cancelled || requestInFlight) return;
+      requestInFlight = true;
+
       try {
         const query = new URLSearchParams({ run_id: activeRunId });
         const response = await fetch(`/api/dashboard?${query}`, {
@@ -95,29 +98,34 @@ function App() {
         }
 
         const result = await response.json();
+        if (result.run_id !== activeRunId) {
+          throw new Error("The dashboard returned data for a different run.");
+        }
         if (!cancelled) {
-          setDashboard(result);
-          setError("");
-          setLastUpdated(new Date());
+          setDashboard({ runId: activeRunId, data: result });
+          setError(null);
+          setLastUpdated({ runId: activeRunId, at: new Date() });
           setLoading(false);
         }
       } catch (requestError) {
         if (!cancelled && requestError.name !== "AbortError") {
-          setError(requestError.message || "Could not load dashboard data.");
+          setError({
+            runId: activeRunId,
+            message: requestError.message || "Could not load dashboard data.",
+          });
           setLoading(false);
         }
       } finally {
-        if (!cancelled) {
-          timer = window.setTimeout(poll, POLL_INTERVAL);
-        }
+        requestInFlight = false;
       }
     }
 
     poll();
+    const timer = window.setInterval(poll, POLL_INTERVAL);
     return () => {
       cancelled = true;
       controller.abort();
-      window.clearTimeout(timer);
+      window.clearInterval(timer);
     };
   }, [activeRunId]);
 
@@ -138,7 +146,15 @@ function App() {
     setActiveRunId(nextRunId);
   }
 
-  const stats = dashboard?.stats;
+  const currentDashboard =
+    dashboard?.runId === activeRunId ? dashboard.data : null;
+  const currentError =
+    error?.runId === activeRunId ? error.message : "";
+  const currentLastUpdated =
+    lastUpdated?.runId === activeRunId ? lastUpdated.at : null;
+  const isLoading =
+    loading || (Boolean(activeRunId) && !currentDashboard && !currentError);
+  const stats = currentDashboard?.stats;
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
@@ -186,26 +202,26 @@ function App() {
                 Run <span className="font-mono font-medium text-slate-700">{activeRunId}</span>
               </p>
               <div className="flex items-center gap-2 text-xs text-slate-500" aria-live="polite">
-                <span className={`size-2 rounded-full ${error ? "bg-rose-500" : "bg-emerald-500"}`} />
-                {error ? "Connection issue" : lastUpdated ? `Updated ${formatTime(lastUpdated)}` : "Connecting"}
+                <span className={`size-2 rounded-full ${currentError ? "bg-rose-500" : "bg-emerald-500"}`} />
+                {currentError ? "Connection issue" : currentLastUpdated ? `Updated ${formatTime(currentLastUpdated)}` : "Connecting"}
                 <span className="text-slate-300">·</span>
                 Refreshes every 2 seconds
               </div>
             </div>
 
-            {error && (
+            {currentError && (
               <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                {error}
-                {!dashboard && <span className="ml-1">Retrying automatically.</span>}
+                {currentError}
+                {!currentDashboard && <span className="ml-1">Retrying automatically.</span>}
               </div>
             )}
 
-            {loading && !dashboard ? (
+            {isLoading && !currentDashboard ? (
               <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm" aria-live="polite">
                 <div className="mx-auto mb-3 size-6 animate-spin rounded-full border-2 border-blue-200 border-t-blue-700" />
                 <p className="text-sm font-medium text-slate-700">Loading dashboard…</p>
               </section>
-            ) : dashboard ? (
+            ) : currentDashboard ? (
               <>
                 <section aria-label="Key performance indicators" className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
                   {metrics.map((metric) => (
@@ -217,10 +233,10 @@ function App() {
                   <section className="panel">
                     <SectionHeading
                       title="Waiting calls"
-                      count={dashboard.waiting_calls?.length ?? 0}
+                      count={currentDashboard.waiting_calls?.length ?? 0}
                       note="Sorted by queue time"
                     />
-                    {dashboard.waiting_calls?.length ? (
+                    {currentDashboard.waiting_calls?.length ? (
                       <div className="overflow-x-auto">
                         <table className="data-table">
                           <thead>
@@ -232,7 +248,7 @@ function App() {
                             </tr>
                           </thead>
                           <tbody>
-                            {dashboard.waiting_calls.map((call) => (
+                            {currentDashboard.waiting_calls.map((call) => (
                               <tr key={call.call_id}>
                                 <td className="font-mono text-xs text-slate-600">{call.call_id}</td>
                                 <td className="font-medium text-slate-800">{call.caller || "—"}</td>
@@ -253,12 +269,12 @@ function App() {
                   <section className="panel">
                     <SectionHeading
                       title="Agents"
-                      count={dashboard.agents?.length ?? 0}
+                      count={currentDashboard.agents?.length ?? 0}
                       note="Current status"
                     />
-                    {dashboard.agents?.length ? (
+                    {currentDashboard.agents?.length ? (
                       <div className="divide-y divide-slate-100">
-                        {dashboard.agents.map((agent) => (
+                        {currentDashboard.agents.map((agent) => (
                           <div key={agent.agent_id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                             <div className="min-w-0">
                               <p className="truncate text-sm font-semibold text-slate-800">
@@ -280,10 +296,10 @@ function App() {
                   <section className="panel xl:col-span-2">
                     <SectionHeading
                       title="Recent calls"
-                      count={dashboard.recent_calls?.length ?? 0}
+                      count={currentDashboard.recent_calls?.length ?? 0}
                       note="Latest activity"
                     />
-                    {dashboard.recent_calls?.length ? (
+                    {currentDashboard.recent_calls?.length ? (
                       <div className="overflow-x-auto">
                         <table className="data-table">
                           <thead>
@@ -297,7 +313,7 @@ function App() {
                             </tr>
                           </thead>
                           <tbody>
-                            {dashboard.recent_calls.slice(0, 10).map((call) => (
+                            {currentDashboard.recent_calls.slice(0, 10).map((call) => (
                               <tr key={call.call_id}>
                                 <td className="font-mono text-xs text-slate-600">{call.call_id}</td>
                                 <td className="font-medium text-slate-800">{call.caller || "—"}</td>
@@ -316,7 +332,7 @@ function App() {
                   </section>
                 </div>
               </>
-            ) : error ? null : (
+            ) : currentError ? null : (
               <section className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
                 <p className="text-sm font-semibold text-slate-800">No dashboard data yet</p>
                 <p className="mt-1 text-sm text-slate-500">The dashboard will update when the run has activity.</p>
@@ -336,7 +352,7 @@ function App() {
         )}
 
         <footer className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-400">
-          {dashboard?.as_of ? `Simulated time: ${formatTime(dashboard.as_of)}` : "Call Center Dashboard"}
+          {currentDashboard?.as_of ? `Simulated time: ${formatTime(currentDashboard.as_of)}` : "Call Center Dashboard"}
         </footer>
       </div>
     </main>
