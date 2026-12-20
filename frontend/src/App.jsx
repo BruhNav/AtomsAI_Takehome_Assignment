@@ -39,6 +39,13 @@ function formatTime(value) {
   });
 }
 
+function formatPhoneNumber(phone) {
+  const nanpNumber = phone.match(/^\+1(\d{3})(\d{3})(\d{4})$/);
+  return nanpNumber
+    ? `+1 (${nanpNumber[1]}) ${nanpNumber[2]}-${nanpNumber[3]}`
+    : phone;
+}
+
 function titleCase(value) {
   if (!value) return "Unknown";
   return value.replaceAll("_", " ");
@@ -251,7 +258,7 @@ function App() {
                             {currentDashboard.waiting_calls.map((call) => (
                               <tr key={call.call_id}>
                                 <td className="font-mono text-xs text-slate-600">{call.call_id}</td>
-                                <td className="font-medium text-slate-800">{call.caller || "—"}</td>
+                                <td><PhoneNumber value={call.caller} /></td>
                                 <td>{call.queue || "—"}</td>
                                 <td className="text-right font-semibold tabular-nums text-amber-700">
                                   {formatWait(call.wait_seconds)}
@@ -316,7 +323,7 @@ function App() {
                             {currentDashboard.recent_calls.slice(0, 10).map((call) => (
                               <tr key={call.call_id}>
                                 <td className="font-mono text-xs text-slate-600">{call.call_id}</td>
-                                <td className="font-medium text-slate-800">{call.caller || "—"}</td>
+                                <td><PhoneNumber value={call.caller} /></td>
                                 <td>{call.queue || "—"}</td>
                                 <td className="font-mono text-xs">{call.agent_id || "—"}</td>
                                 <td className="tabular-nums">{formatTime(call.ended_at || call.answered_at || call.queued_at)}</td>
@@ -406,6 +413,33 @@ function EmptyState({ title, detail }) {
       <p className="text-sm font-medium text-slate-700">{title}</p>
       <p className="mt-1 text-xs text-slate-500">{detail}</p>
     </div>
+  );
+}
+
+function PhoneNumber({ value }) {
+  if (!value) return <span className="text-slate-400">—</span>;
+
+  return (
+    <span
+      aria-label={`Caller phone number ${formatPhoneNumber(value)}`}
+      className="inline-flex min-w-40 items-center gap-2 whitespace-nowrap rounded-md bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-medium tabular-nums text-slate-700 ring-1 ring-inset ring-slate-200"
+    >
+      <svg
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        className="size-3.5 shrink-0 text-slate-400"
+        aria-hidden="true"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M6.2 2.8h1.6c.5 0 .9.3 1 .8l.6 2.5c.1.4-.1.8-.5 1l-1.1.7a9 9 0 0 0 4.4 4.4l.7-1.1c.2-.4.6-.6 1-.5l2.5.6c.5.1.8.5.8 1v1.6c0 .6-.4 1-1 1C8 14.8 3.2 10 3.2 4.8c0-.6.4-1 1-1h2Z"
+        />
+      </svg>
+      {formatPhoneNumber(value)}
+    </span>
   );
 }
 
