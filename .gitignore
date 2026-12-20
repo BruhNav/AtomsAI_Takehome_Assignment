@@ -1,5 +1,8 @@
-node_modules/
+target/
+.idea/
+*.iml
 .env
+.DS_Store
 data/*.db
 data/*.db-shm
 data/*.db-wal
