@@ -1,6 +1,5 @@
 package com.atomsai.callcenter.controller;
 
-import com.atomsai.callcenter.dto.DashboardResponseDTO;
 import com.atomsai.callcenter.dto.ErrorResponseDTO;
 import com.atomsai.callcenter.service.StatsService;
 import java.util.List;
