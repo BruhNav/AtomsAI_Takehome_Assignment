@@ -14,7 +14,7 @@ http.createServer((req, res) => {
       { hostname: backend.hostname, port: backend.port || 80, path: req.url, method: req.method, headers: { ...req.headers, host: backend.host } },
       (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }
     );
-    proxy.on("error", () => { res.writeHead(502); res.end("Backend unavailable"); });
+    proxy.on("error", (e) => { console.error("proxy error", backend.href, e.code, e.message); res.writeHead(502); res.end("Backend unavailable"); });
     return req.pipe(proxy);
   }
   const pathname = decodeURIComponent(new URL(req.url, "http://x").pathname);
