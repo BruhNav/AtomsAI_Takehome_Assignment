@@ -13,4 +13,4 @@
 4. **Local troubleshooting:** Clearing a corrupted `~/.m2` cache for `plexus-compiler-api:2.15.0` fixed the Maven build error, and checking the Spring Boot logs caught that Tomcat was listening on port `3000` rather than `8080`.
 
 ## Code I Wrote / Rewrote Myself
-- [Add one honest sentence here—e.g. specific edits you made manually, deployment configuration on Railway, or reviewing/testing the simulator packs.]
+- None
