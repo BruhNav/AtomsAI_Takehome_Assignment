@@ -1,6 +1,7 @@
 {
   "name": "call-center-dashboard-frontend",
   "private": true,
+  "engines": { "node": ">=20.19" },
   "version": "0.1.0",
   "type": "module",
   "scripts": {
